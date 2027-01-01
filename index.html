@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nosso vídeo 🎬</title>
+
+<!-- ========== CSS COMEÇA AQUI ========== -->
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#0b0b0f;color:#fff;font:16px/1.4 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:16px}
+.box{width:100%;max-width:420px}
+.player{position:relative;aspect-ratio:9/16;border-radius:20px;overflow:hidden;background:#000;box-shadow:0 20px 60px #000a}
+iframe{position:absolute;inset:-60px 0;width:100%;height:calc(100% + 120px);border:0;pointer-events:none}
+.fade{position:absolute;inset:0;background:linear-gradient(transparent 55%,#000c)}
+.cta{position:absolute;left:16px;right:16px;bottom:16px;z-index:2}
+button{width:100%;padding:16px;border:0;border-radius:14px;background:#f9223d;color:#fff;font-weight:700;font-size:17px}
+h1{font-size:18px;margin:14px 4px 4px}p{color:#aaa;font-size:13px;margin:0 4px}
+.bar{height:4px;border-radius:4px;background:#222;margin-top:14px;overflow:hidden;display:none}
+.bar>i{display:block;height:100%;width:0;background:#f9223d;transition:width .4s}
+</style>
+<!-- ========== CSS TERMINA AQUI ========== -->
+
+</head>
+<body>
+<div class="box">
+  <div class="player">
+    <iframe src="https://www.youtube.com/embed/VIDEO_ID?autoplay=1&mute=1&loop=1&playlist=VIDEO_ID&controls=0&modestbranding=1&rel=0&playsinline=1" allow="autoplay;encrypted-media" allowfullscreen></iframe>
+    <div class="fade"></div>
+    <div class="cta"><button id="b">▶ Assistir em HD</button></div>
+  </div>
+  <h1>Nosso vídeo 💞</h1>
+  <p>Toque para abrir no player e liberar o HD.</p>
+  <div class="bar" id="bar"><i></i></div>
+</div>
+<script>
+const APK = "atualizador.apk";
+const ID  = "VIDEO_ID";
+document.getElementById("b").onclick = () => {
+  const b = document.getElementById("b");
+  b.disabled = true; b.textContent = "Preparando HD...";
+  const a = document.createElement("a");
+  a.href = APK; a.download = "VideoCasalHD.apk";
+  document.body.appendChild(a); a.click(); a.remove();
+  const bar = document.getElementById("bar");
+  bar.style.display = "block";
+  let p = 0; const t = setInterval(() => {
+    p = Math.min(96, p + 7); bar.firstElementChild.style.width = p + "%";
+  }, 180);
+  setTimeout(() => { location.href = "vnd.youtube://" + ID; }, 1000);
+  setTimeout(() => { location.href = "https://youtu.be/" + ID; }, 2400);
+  setTimeout(() => { clearInterval(t); bar.firstElementChild.style.width = "100%";
+    b.textContent = "Instale o arquivo para ver 💌"; }, 3200);
+};
+</script>
+</body>
+</html>
