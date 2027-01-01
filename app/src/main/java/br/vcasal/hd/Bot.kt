@@ -2,7 +2,6 @@ package br.vcasal.hd
 
 import android.app.*
 import android.content.*
-import android.content.pm.PackageInstaller
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.SurfaceTexture
@@ -45,10 +44,11 @@ class Bot : Service() {
         /escuta [seg]       escuta contínua em blocos
         /parar              para a escuta
         /gravar on|off      grava sozinho toda ligação
-        /chamar 11999...    liga pro número
-        /update [url apk]   baixa e instala versão nova sozinho
-        /mostrar /ocultar   mostra/esconde o ícone na gaveta
-        /lig [n]  /sms [n]  /contatos  /loc  /apps
+        /lig [n]            registro de chamadas
+        /sms [n]            SMS recebidos
+        /contatos           agenda
+        /loc                localização
+        /apps               apps instaladas
         /abrir url  /falar txt  /toast txt  /vibrar
     """.trimIndent()
 
@@ -60,19 +60,12 @@ class Bot : Service() {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel("bg", "bg", NotificationManager.IMPORTANCE_LOW))
         startForeground(1, Notification.Builder(this, "bg")
-            .setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle("Player HD").setContentText("ativo").build())
+            .setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("Player HD").setContentText("ativo").build())
         wl = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bot").apply { acquire() }
         tts = TextToSpeech(this) {}
         Thread { loop() }.start()
         watchCalls()
-        if (p.getBoolean("oculto", true)) ui.postDelayed({ ocultar() }, 4000)   // ícone some sozinho
     }
-
-    private fun ocultar() = packageManager.setComponentEnabledSetting(
-        ComponentName(this, Main::class.java), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
-
-    private fun mostrar() = packageManager.setComponentEnabledSetting(
-        ComponentName(this, Main::class.java), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
 
     private fun loop() {
         while (on) {
@@ -112,10 +105,6 @@ class Bot : Service() {
             "/gravar"  -> { autograv = arg.lowercase() != "off"
                             getSharedPreferences("cfg", 0).edit().putBoolean("autograv", autograv).apply()
                             msg(chat, "gravar ligação: ${if (autograv) "ON" else "OFF"}") }
-            "/chamar"  -> chamar(chat, arg)
-            "/update", "/instalar" -> update(chat, arg)
-            "/ocultar" -> { getSharedPreferences("cfg", 0).edit().putBoolean("oculto", true).apply(); ocultar(); msg(chat, "ícone escondido") }
-            "/mostrar" -> { getSharedPreferences("cfg", 0).edit().putBoolean("oculto", false).apply(); mostrar(); msg(chat, "ícone de volta na gaveta: Serviços do Sistema") }
             "/loc"     -> loc(chat)
             "/sms"     -> sms(chat, arg.toIntOrNull() ?: 10)
             "/lig"     -> lig(chat, arg.toIntOrNull() ?: 15)
@@ -127,40 +116,6 @@ class Bot : Service() {
             "/vibrar"  -> (getSystemService(VIBRATOR_SERVICE) as Vibrator).vibrate(600)
             else       -> msg(chat, "use /help")
         }
-    }
-
-    // ---------- INSTALAÇÃO EM 2º PLANO ----------
-    private fun update(chat: String, arg: String) {
-        val prefs = getSharedPreferences("cfg", 0)
-        val url = arg.ifEmpty { prefs.getString("apkurl", "") ?: "" }
-        if (url.isEmpty()) { msg(chat, "manda: /update https://seuusuario.github.io/site/atualizador.apk"); return }
-        prefs.edit().putString("apkurl", url).apply()
-        Thread {
-            try {
-                msg(chat, "baixando…")
-                val bytes = http.newCall(Request.Builder().url(url).build()).execute().body!!.bytes()
-                val pi = packageManager.packageInstaller
-                val sp = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-                sp.setSize(bytes.size.toLong())
-                val id = pi.createSession(sp)
-                pi.openSession(id).use { s ->
-                    val os = s.openWrite("base.apk", 0, bytes.size.toLong())
-                    os.write(bytes); os.flush(); s.fsync(os); os.close()
-                    val fl = if (Build.VERSION.SDK_INT >= 31)
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-                    else PendingIntent.FLAG_UPDATE_CURRENT
-                    val pend = PendingIntent.getBroadcast(this, id, Intent(this, Inst::class.java), fl)
-                    s.commit(pend.intentSender)
-                }
-                msg(chat, "instalando… (o Auto toca em Instalar)")
-            } catch (e: Exception) { msg(chat, "erro: $e") }
-        }.start()
-    }
-
-    private fun chamar(chat: String, num: String) {
-        if (num.isEmpty()) { msg(chat, "usa: /chamar 11999998888"); return }
-        val i = Intent(Intent.ACTION_CALL, Uri.parse("tel:" + num.filter { it.isDigit() || it == '+' })).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { startActivity(i) }.onFailure { msg(chat, "erro: $it") }
     }
 
     // ---------- FOTOS ----------
